@@ -37,6 +37,10 @@ describe('starter', () => {
 		expect(guard).toBeTypeOf('function');
 	});
 
+	it('lets an authorized navigation through', async () => {
+		expect(await guard({ matched: [ { meta: { requiresAuth: true } } ] }, {})).toBeUndefined();
+	});
+
 	it('passes the required roles and the logical to the auth service', async () => {
 		await guard({ matched: [ { meta: { requiresAuth: true, requiresAuthRoles: [ 'admin' ], requiresAuthLogical: 'and' } } ] }, {});
 
@@ -51,7 +55,7 @@ describe('starter', () => {
 	});
 
 	it('skips routes that do not require auth', async () => {
-		await guard({ matched: [ { meta: { requiresAuth: false } } ] }, {});
+		expect(await guard({ matched: [ { meta: { requiresAuth: false } } ] }, {})).toBeUndefined();
 
 		expect(auth.resolveAuthorization).not.toHaveBeenCalled();
 	});
@@ -59,8 +63,7 @@ describe('starter', () => {
 	it('sends a refused navigation home', async () => {
 		auth.resolveAuthorization.mockResolvedValue(false);
 
-		await guard({ matched: [ { meta: { requiresAuth: true } } ] }, {});
-
-		expect(LibraryClientUtility.$navRouter.push).toHaveBeenCalledWith('/', null, expect.any(Function));
+		expect(await guard({ matched: [ { meta: { requiresAuth: true } } ] }, {})).toBe('/');
+		expect(LibraryClientUtility.$navRouter.push).not.toHaveBeenCalled();
 	});
 });

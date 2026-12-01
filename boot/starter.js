@@ -35,13 +35,8 @@ export default async ({router}) => {
         const result = await serviceAuth.resolveAuthorization(correlationId, requiresAuthRoles, requiresAuthLogical);
         // console.log('authorization.result', result);
         serviceLogger.debug('starter', 'beforeResolve', 'authorization.result', result, correlationId);
-        if (!result) {
-            LibraryClientUtility.$navRouter.push('/', null, () => {
-                // LibraryClientUtility.$navRouter.push('/')
-                // window.location.href = '/'
-            });
-            return;
-        }
+        if (!result)
+            return '/';
 
         serviceLogger.info2('authorization - success');
         // console.log('authorization - success');
