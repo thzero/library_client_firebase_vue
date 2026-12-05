@@ -12,31 +12,30 @@ export default async ({router}) => {
     router.beforeResolve(async (to, from) => {
         const correlationId = LibraryCommonUtility.correlationId();
         serviceLogger.debug('middleware', 'router.beforeResolve', null, to, correlationId);
-        if (!to.matched.some(record => record.meta.requiresAuth))
-            return;
+		const records = to.matched.filter(record => record.meta && record.meta.requiresAuth);
+		if (records.length === 0)
+			return;
 
-        const record = to.matched.find(record => record.meta.requiresAuth);
-        let requiresAuthRoles = [];
-        let requiresAuthLogical = null;
-        // console.log('authorization.record', record);
-        serviceLogger.debug('starter', 'beforeResolve', 'authorization.record', record, correlationId);
-        if (record && record.meta) {
-            // console.log('authorization.record.meta', record.meta);
-			serviceLogger.debug('starter', 'beforeResolve', 'authorization.record.meta', record.meta, correlationId);
-            requiresAuthRoles = (record.meta.requiresAuthRoles && Array.isArray(record.meta.requiresAuthRoles)) ? record.meta.requiresAuthRoles : [];
-            // console.log('authorization.roles', requiresAuthRoles);
-			serviceLogger.debug('starter', 'beforeResolve', 'authorization.roles', requiresAuthRoles, correlationId);
-            requiresAuthLogical = (record.meta.requiresAuthRoles && !String.isNullOrEmpty(record.meta.requiresAuthLogical)) ? record.meta.requiresAuthLogical : null;
-            // console.log('authorization.logical', requiresAuthLogical);
-			serviceLogger.debug('starter', 'beforeResolve', 'authorization.logical', requiresAuthLogical, correlationId);
-        }
+		// Every record in the chain is checked on its own terms, so a child's roles
+		// cannot be skipped because its parent also requires auth.
+		const checks = records
+			.map(record => {
+				const roles = Array.isArray(record.meta.requiresAuthRoles) ? record.meta.requiresAuthRoles : [];
+				const logical = ((roles.length > 0) && !String.isNullOrEmpty(record.meta.requiresAuthLogical)) ? record.meta.requiresAuthLogical : null;
+				return { roles, logical };
+			})
+			.filter(check => check.roles.length > 0);
+		if (checks.length === 0)
+			checks.push({ roles: [], logical: null });
 
-        const serviceAuth = LibraryClientUtility.$injector.getService(LibraryClientConstants.InjectorKeys.SERVICE_AUTH);
-        const result = await serviceAuth.resolveAuthorization(correlationId, requiresAuthRoles, requiresAuthLogical);
-        // console.log('authorization.result', result);
-        serviceLogger.debug('starter', 'beforeResolve', 'authorization.result', result, correlationId);
-        if (!result)
-            return '/';
+		const serviceAuth = LibraryClientUtility.$injector.getService(LibraryClientConstants.InjectorKeys.SERVICE_AUTH);
+		for (const check of checks) {
+			serviceLogger.debug('starter', 'beforeResolve', 'authorization.check', check, correlationId);
+			const result = await serviceAuth.resolveAuthorization(correlationId, check.roles, check.logical);
+			serviceLogger.debug('starter', 'beforeResolve', 'authorization.result', result, correlationId);
+			if (!result)
+				return '/';
+		}
 
         serviceLogger.info2('authorization - success');
         // console.log('authorization - success');
